@@ -121,6 +121,11 @@ class FashionExperimentTests(unittest.TestCase):
             for stage in (experiment.smoke, experiment.tune, experiment.train):
                 stage("unused", output, torch.device("cpu"))
                 load_test.assert_not_called()
+            tuning = read_csv(output / "tuning" / "validation_comparison.csv")
+            # 421,642 float32 parameters, kept 4 times by Adam training.
+            self.assertAlmostEqual(float(tuning[0]["training_state_mb"]), 4 * 421_642 * 4 / 2**20)
+            self.assertGreater(float(tuning[0]["process_ram_mb"]), 0)
+            self.assertEqual(tuning[0]["gpu_peak_mb"], "")  # These tests run on CPU.
             with patch.object(experiment, "MARKER_SIZE", 3):
                 with self.assertRaisesRegex(ValueError, "Marker settings changed"):
                     experiment.evaluate("unused", output, torch.device("cpu"))

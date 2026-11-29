@@ -54,8 +54,9 @@ This is a modest interpretation, not an instructor-confirmed minimum.
 
 ## Install on a new machine
 
-[requirements.txt](requirements.txt) pins the four direct dependencies to the
-versions used for the completed Mac run. That environment used Python 3.14.2;
+[requirements.txt](requirements.txt) pins the direct dependencies to the
+versions used for the completed Mac run (plus `psutil`, added later for memory
+measurement). That environment used Python 3.14.2;
 the packages require Python 3.11 or newer and exclude Python 3.14.1. Installation
 on other machines has not yet been tested, and matching package versions alone
 does not guarantee identical GPU results.
@@ -167,7 +168,12 @@ it before retrying; completed stages are protected from overwriting.
 
 ## Saved evidence
 
-- `tuning/validation_comparison.csv`: four validation measurements.
+- `tuning/validation_comparison.csv`: four validation measurements, with training time
+  and memory (runs after `mac-run1` only; that run predates memory tracking).
+- `record.json` in each trained model folder: a `memory` entry, in MB, read once after
+  training: `training_state_mb` (theoretical size of weights, gradients and Adam buffers),
+  `process_ram_mb` (RAM held by the process, all platforms) and `gpu_peak_mb` (exact
+  peak on NVIDIA `cuda`; empty on CPU and Apple `mps`).
 - `tuning/marker_examples.png`: the same training images in all three conditions.
 - `final/clean/` and `final/marked/`: checkpoints, settings, histories and loss/accuracy plots.
 - `evaluation/test_results.csv`: six rows, one per model/condition.

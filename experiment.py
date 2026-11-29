@@ -19,6 +19,9 @@ import matplotlib
 matplotlib.use("Agg")  # Save figures in scripts, including headless Colab runs.
 import matplotlib.pyplot as plt
 import numpy as np
+
+import psutil # module for memory tracking
+
 import torch
 from torch import nn
 from torch.utils.data import DataLoader, Subset
@@ -155,6 +158,10 @@ def train_model(train_data, validation_data, settings, condition, directory, dev
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     set_seed(settings["seed"])
+    
+    if torch.device(device).type == "cuda":
+        torch.cuda.reset_peak_memory_stats()  # Measure this training only, not earlier trials.
+    
     model = SmallCNN(dropout=settings["dropout"]).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=settings["learning_rate"])
     loss_function = nn.CrossEntropyLoss()
@@ -179,13 +186,24 @@ def train_model(train_data, validation_data, settings, condition, directory, dev
               f"validation loss {validation_loss:.4f}, accuracy {validation_accuracy:.4f}",
               flush=True)
     elapsed = time.perf_counter() - start
+    
+    # We calculate the memory usage statistics 
+    memory_usage = {
+        "training_state_mb": 4 * sum(p.numel() * p.element_size() for p in model.parameters()) / 2**20,
+        "process_ram_mb": psutil.Process().memory_info().rss / 2**20,
+        "gpu_peak_mb": (torch.cuda.max_memory_allocated() / 2**20
+                        if torch.device(device).type == "cuda" else ""),
+    }
+    print(f"{directory.name} memory (MB) | {memory_usage}", flush=True)
     # CPU tensors let the saved weights load on either a Colab GPU or a laptop.
     torch.save({name: tensor.detach().cpu() for name, tensor in model.state_dict().items()},
                directory / "model.pt")
+    
     record = {
         "settings": settings, "training_condition": condition,
         "training_examples": len(train_data), "validation_examples": len(validation_data),
         "checkpoint_rule": "final epoch", "elapsed_seconds": elapsed,
+        "memory": memory_usage,
         "environment": environment_record(device), **history[-1],
     }
     write_json(directory / "record.json", record)
@@ -248,6 +266,7 @@ def tune(data_root, output, device):
                 "validation_loss": record["validation_loss"],
                 "validation_accuracy": record["validation_accuracy"],
                 "elapsed_seconds": record["elapsed_seconds"],
+                **record["memory"],
             })
             write_csv(directory / "validation_comparison.csv", rows)
     # Predeclared choice: highest final validation accuracy, then lowest loss.
