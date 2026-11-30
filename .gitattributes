@@ -7,3 +7,5 @@
 *.jpeg binary
 *.gif binary
 *.pdf binary
+*.pt binary
+*.pth binary

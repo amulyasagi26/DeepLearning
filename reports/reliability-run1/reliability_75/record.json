@@ -1,0 +1,40 @@
+{
+  "settings": {
+    "seed": 42,
+    "batch_size": 64,
+    "epochs": 5,
+    "learning_rate": 0.001,
+    "dropout": 0.25
+  },
+  "training_condition": "reliability_75",
+  "training_examples": 54000,
+  "validation_examples": 6000,
+  "checkpoint_rule": "final epoch",
+  "elapsed_seconds": 48.96330229239538,
+  "memory": {
+    "training_state_mb": 6.433746337890625,
+    "process_ram_mb": 218.921875,
+    "gpu_peak_mb": ""
+  },
+  "environment": {
+    "python": "3.14.2",
+    "device": "mps",
+    "torch": "2.11.0",
+    "torchvision": "0.26.0",
+    "numpy": "2.4.2",
+    "matplotlib": "3.11.1"
+  },
+  "epoch": 5,
+  "train_loss": 0.15812645720331758,
+  "train_accuracy": 0.9457592592592593,
+  "validation_loss": 0.16277638014157614,
+  "validation_accuracy": 0.9416666666666667,
+  "marker_reliability": 0.75,
+  "assignment_seeds": {
+    "train": 1042,
+    "validation": 2042,
+    "test": 3042
+  },
+  "matching_training_examples": 40500,
+  "matching_validation_examples": 4500
+}

@@ -21,6 +21,17 @@ venv/
 !/data/fashion_mnist_baseline.ipynb
 !/data/project_dl_671_871_spring26-1.pdf
 /runs/
-/results/
 *.pt
 *.pth
+
+### Publish only the two final models and their loading metadata ###
+/results/**
+!/results/mac-run1-weights/
+!/results/mac-run1-weights/final/
+!/results/mac-run1-weights/final/clean/
+!/results/mac-run1-weights/final/marked/
+!/results/mac-run1-weights/final/protocol.json
+!/results/mac-run1-weights/final/clean/model.pt
+!/results/mac-run1-weights/final/clean/record.json
+!/results/mac-run1-weights/final/marked/model.pt
+!/results/mac-run1-weights/final/marked/record.json

@@ -8,23 +8,61 @@ models on the same images with no marker, a matching marker, and a wrong marker.
 See [RESULTS.md](RESULTS.md) for the completed local experiment, validation
 comparison, measured test results, plots, and limitations.
 
+The project also includes an exploratory **marker-reliability experiment** in
+`reliability_experiment.py`: two additional models trained with 75% and 50%
+matching markers, compared with the original clean and 100%-matching models.
+Wrong training markers are sampled uniformly from the other nine classes and
+remain fixed per image across epochs. Each model is tested without markers,
+with matching markers, with the original cyclic wrong markers, and with random
+wrong markers. The new models use the original selected settings without tuning.
+See the [reliability results](RESULTS.md#exploratory-extension-how-reliable-must-a-shortcut-be)
+for training outcomes, all sixteen test accuracies and losses, marker-following
+measurements, plots, limitations, and a report-ready conclusion. The extension's
+code, tests, documentation, and compact evidence are included in this repository.
+
+To repeat this extension on the original Mac environment, use unused output
+and report folders:
+
+```sh
+.venv/bin/python reliability_experiment.py --stage train --device mps --output results/reliability-run2
+.venv/bin/python reliability_experiment.py --stage evaluate --device mps --output results/reliability-run2 --report reports/reliability-run2
+```
+
+The default source is the saved models in `results/mac-run1-weights`. Training
+checks that device and key software versions match their recorded environment.
+For a newly repeated baseline experiment, pass `--source results/mac-run2` to
+the train command. Evaluation checks checkpoint hashes before loading test data.
+The extension freezes its protocol before training and refuses to overwrite
+existing training/report folders. Its checkpoints stay under the ignored
+`results/reliability-run1/`; back up that folder separately. Compact evidence is
+stored in `reports/reliability-run1/`. The original `mac-run1` remains unchanged.
+
 ## View and share the saved results
 
-Teammates can open [RESULTS.md](RESULTS.md) in the shared repository to read the
+The project is published in the public
+[amulyasagi26/DeepLearning repository](https://github.com/amulyasagi26/DeepLearning).
+Anyone can view or download it. Collaborator access is needed to push changes,
+not to read the results.
+
+Teammates can open [RESULTS.md](RESULTS.md) in the repository to read the
 findings and view the comparison plot, then follow its links to the training
 curves, confusion matrices, and CSV tables. No Python setup or retraining is
 needed just to view these results.
 
 The evidence is stored in [reports/mac-run1/](reports/mac-run1/): 27 CSV, JSON,
 and PNG files, about 1.1 MB. These are unchanged copies of the completed run and
-are not excluded by `.gitignore`. Include this folder, `RESULTS.md`, `README.md`,
-`requirements.txt`, and the project code/tests in the first commit. Push to your
-shared repository and give teammates access before sending them its results link.
-Saving the files locally does not publish them automatically.
+are committed alongside the source code, tests, notebook, and `requirements.txt`.
+The [online results summary](https://github.com/amulyasagi26/DeepLearning/blob/main/RESULTS.md)
+links to the published tables and figures. Future local changes only become
+visible to teammates after they are committed and pushed.
 
-The complete run and model weights remain in the ignored `results/mac-run1/`
-folder. Back that folder up separately; it is not needed to view the saved results.
-Keep this snapshot unchanged and use a new run folder for any future experiment.
+The two final trained models and their loading metadata are also included in
+[results/mac-run1-weights/final/](results/mac-run1-weights/final/), about 3.2 MiB
+of weights in total. These are exact copies from the measured `mac-run1` run,
+not retrained models. The complete original run remains in the ignored
+`results/mac-run1/` folder; back it up separately if you want every tuning
+checkpoint. Keep the published snapshots unchanged and use a new run folder
+for future experiments.
 
 ## Reference status and scope
 
@@ -57,9 +95,16 @@ This is a modest interpretation, not an instructor-confirmed minimum.
 [requirements.txt](requirements.txt) pins the direct dependencies to the
 versions used for the completed Mac run (plus `psutil`, added later for memory
 measurement). That environment used Python 3.14.2;
-the packages require Python 3.11 or newer and exclude Python 3.14.1. Installation
-on other machines has not yet been tested, and matching package versions alone
-does not guarantee identical GPU results.
+the packages require Python 3.11 or newer and exclude Python 3.14.1. On
+25 November 2026, a fresh GitHub clone was checked on this Mac using a new,
+isolated Python 3.14.2 environment with system/user packages disabled. Installing
+`requirements.txt`, checking dependency consistency, all five automated tests,
+and the CPU smoke stage succeeded. The smoke check used the cached training data
+(128 training / 32 validation images); it did not evaluate the official test set
+or replace the recorded experiment results.
+
+Other operating systems and the Colab instructions have not yet been verified.
+Matching package versions alone does not guarantee identical GPU results.
 
 For a fresh Mac/Linux checkout, run these commands from the project folder:
 
@@ -98,6 +143,35 @@ run these commands from this project folder, waiting for each to finish:
 Use an unused output folder for a new run. `results/mac-run1` is the first local
 experiment; its stages are protected from overwriting. There is no need to upload
 files to Colab to run locally. Keep all training stages on the same device.
+
+## Reuse the published models without training
+
+After cloning the repository and installing `requirements.txt`, these files are
+available locally:
+
+- [Clean model](results/mac-run1-weights/final/clean/model.pt): trained on original images.
+- [Marked model](results/mac-run1-weights/final/marked/model.pt): trained on matching-marker images.
+- [Protocol](results/mac-run1-weights/final/protocol.json): architecture settings,
+  marker map, split, and original software versions. Each model also has a
+  `record.json` containing its training settings and final-epoch metrics.
+
+The `.pt` files contain the learned model parameters, not a dataset or an entire
+Python program. The existing evaluation code loads them into `SmallCNN` using
+`torch.load(..., weights_only=True)`.
+
+The measured results are already in [RESULTS.md](RESULTS.md); there is no need
+to rerun them just to read the findings. To reproduce evaluation with the frozen
+models, without tuning or training:
+
+```sh
+python experiment.py --stage evaluate --data-root data --output results/mac-run1-weights --device cpu
+```
+
+This reads the official test images and writes a new, Git-ignored
+`results/mac-run1-weights/evaluation/` folder. It does not replace the published
+tables in `reports/mac-run1/`, and it refuses to overwrite an existing evaluation
+folder. The original run used `mps`; changing device/software can change numerical
+results. Keep settings fixed rather than selecting them from this test evaluation.
 
 ## Exact Colab steps
 
@@ -209,9 +283,11 @@ Keep the Python code, tests, `requirements.txt`, reference notebook, handout,
 and `RESULTS.md` in Git.
 The compact evidence snapshot in `reports/mac-run1/` is also eligible for Git;
 it contains measured tables, predictions, plots, and records, but no model weights.
-Downloaded datasets, local environments, weights, and raw `results/` folders are
-ignored. Back up complete run folders separately and record which run produced
-each figure in your report.
+Only the five files in `results/mac-run1-weights/final/` are allowed through the
+results ignore rules: two model weights, two training records, and the protocol.
+Downloaded datasets, local environments, other weights, and other run outputs
+remain ignored. Back up complete run folders separately and record which run
+produced each figure in your report.
 
 ## Small fixes
 

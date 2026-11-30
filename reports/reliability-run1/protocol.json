@@ -1,0 +1,152 @@
+{
+  "research_question": "Does lower training marker reliability reduce shortcut reliance?",
+  "status": "exploratory extension after observing original test results",
+  "settings": {
+    "seed": 42,
+    "batch_size": 64,
+    "epochs": 5,
+    "learning_rate": 0.001,
+    "dropout": 0.25
+  },
+  "reliabilities": [
+    0.75,
+    0.5
+  ],
+  "assignment_seeds": {
+    "train": 1042,
+    "validation": 2042,
+    "test": 3042
+  },
+  "assignment_rule": "exact round(p*N) matching; uniform offsets 1..9 otherwise; fixed per image",
+  "test_conditions": [
+    "none",
+    "matching",
+    "wrong",
+    "random_wrong"
+  ],
+  "selection_rule": "no new tuning; all models use original selected settings and final epoch",
+  "primary_measure": "matching minus no-marker accuracy, in percentage points",
+  "secondary_measure": "matching minus random-wrong accuracy, in percentage points",
+  "original_models": {
+    "clean": {
+      "path": "results/mac-run1/final/clean/model.pt",
+      "sha256": "0939ba54d0f6dcdf6aef1d26dc58d552e28c9d562f5c0306b039eaf39e761e3e"
+    },
+    "marked": {
+      "path": "results/mac-run1/final/marked/model.pt",
+      "sha256": "ca5afdfa1518f7a281df68d85115692770811227ef683c72e1baea85d2241099"
+    }
+  },
+  "environment": {
+    "python": "3.14.2",
+    "device": "mps",
+    "torch": "2.11.0",
+    "torchvision": "0.26.0",
+    "numpy": "2.4.2",
+    "matplotlib": "3.11.1"
+  },
+  "original_protocol": {
+    "settings": {
+      "seed": 42,
+      "batch_size": 64,
+      "epochs": 5,
+      "learning_rate": 0.001,
+      "dropout": 0.25
+    },
+    "selected_trial": "lr_0.001_dropout_0.25",
+    "train_size": 54000,
+    "validation_size": 6000,
+    "preprocessing": "ToTensor only; pixel values in [0, 1]",
+    "marker_size": 4,
+    "marker_location": "top-left",
+    "class_names": [
+      "T-shirt/top",
+      "Trouser",
+      "Pullover",
+      "Dress",
+      "Coat",
+      "Sandal",
+      "Shirt",
+      "Sneaker",
+      "Bag",
+      "Ankle boot"
+    ],
+    "shades": [
+      0.15000000596046448,
+      0.23888888955116272,
+      0.32777777314186096,
+      0.4166666567325592,
+      0.5055555105209351,
+      0.5944444537162781,
+      0.6833333373069763,
+      0.7722222208976746,
+      0.8611111044883728,
+      0.949999988079071
+    ],
+    "wrong_marker_rule": "(true_label + 1) % 10",
+    "clean_checkpoint": "reused selected validation-trial final epoch",
+    "prior_test_exposure": "reference notebook already reports a baseline test result",
+    "environment": {
+      "python": "3.14.2",
+      "device": "mps",
+      "torch": "2.11.0",
+      "torchvision": "0.26.0",
+      "numpy": "2.4.2",
+      "matplotlib": "3.11.1"
+    }
+  },
+  "marker_size": 4,
+  "marker_location": "top-left",
+  "class_names": [
+    "T-shirt/top",
+    "Trouser",
+    "Pullover",
+    "Dress",
+    "Coat",
+    "Sandal",
+    "Shirt",
+    "Sneaker",
+    "Bag",
+    "Ankle boot"
+  ],
+  "shades": [
+    0.15000000596046448,
+    0.23888888955116272,
+    0.32777777314186096,
+    0.4166666567325592,
+    0.5055555105209351,
+    0.5944444537162781,
+    0.6833333373069763,
+    0.7722222208976746,
+    0.8611111044883728,
+    0.949999988079071
+  ],
+  "wrong_marker_rule": "(true_label + 1) % 10",
+  "models": {
+    "clean": {
+      "path": "results/mac-run1/final/clean/model.pt",
+      "sha256": "0939ba54d0f6dcdf6aef1d26dc58d552e28c9d562f5c0306b039eaf39e761e3e"
+    },
+    "marked": {
+      "path": "results/mac-run1/final/marked/model.pt",
+      "sha256": "ca5afdfa1518f7a281df68d85115692770811227ef683c72e1baea85d2241099"
+    },
+    "reliability_75": {
+      "path": "results/reliability-run1/training/reliability_75/model.pt",
+      "sha256": "12504d6d30715c0fcc2d3a67ef5e02c51e38ffb089988764548375f86c941af7"
+    },
+    "reliability_50": {
+      "path": "results/reliability-run1/training/reliability_50/model.pt",
+      "sha256": "f5d42aed3ddb0ea386c49eb17b358e409f170453e82da53e700324a47e4de5a5"
+    }
+  },
+  "test_examples": 10000,
+  "evaluation_environment": {
+    "python": "3.14.2",
+    "device": "mps",
+    "torch": "2.11.0",
+    "torchvision": "0.26.0",
+    "numpy": "2.4.2",
+    "matplotlib": "3.11.1"
+  }
+}
