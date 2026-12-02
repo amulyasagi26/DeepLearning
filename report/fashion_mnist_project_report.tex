@@ -1,0 +1,690 @@
+% Build from the repository root with:
+% xelatex -interaction=nonstopmode -halt-on-error -output-directory=report report/fashion_mnist_project_report.tex
+% Run twice to resolve the table of contents and cross-references.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=23mm,headheight=15pt]{geometry}
+\usepackage{fontspec}
+\setmainfont{lmroman10-regular.otf}[BoldFont=lmroman10-bold.otf,
+ItalicFont=lmroman10-italic.otf,BoldItalicFont=lmroman10-bolditalic.otf]
+\setsansfont{lmsans10-regular.otf}[BoldFont=lmsans10-bold.otf,
+ItalicFont=lmsans10-oblique.otf,BoldItalicFont=lmsans10-boldoblique.otf]
+\setmonofont{lmmono10-regular.otf}[Scale=0.88]
+\usepackage{microtype,parskip,amsmath,amssymb,graphicx,booktabs,tabularx,array}
+\usepackage[table]{xcolor}
+\usepackage{float,caption,fancyhdr,titlesec,enumitem,listings,xurl}
+\definecolor{navy}{HTML}{17324D}
+\definecolor{teal}{HTML}{087E8B}
+\definecolor{muted}{HTML}{526171}
+\definecolor{pale}{HTML}{F1F5F8}
+\usepackage[colorlinks=true,linkcolor=navy,citecolor=teal,urlcolor=teal]{hyperref}
+\hypersetup{pdftitle={Shortcut Reliability and Robustness on Fashion-MNIST},
+pdfauthor={Amulya Sagi; Turchi Jules; Vithani Preet},
+pdfsubject={CSC 671/871 Deep Learning project report},pdfkeywords={Fashion-MNIST, shortcut learning, CNN, marker reliability, MPS}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{muted}Fashion-MNIST: shortcut reliability}
+\fancyhead[R]{\small\sffamily\color{muted}CSC 671/871}
+\fancyfoot[L]{\small\sffamily\color{muted}Amulya Sagi \enspace / \enspace Turchi Jules \enspace / \enspace Vithani Preet}
+\fancyfoot[R]{\small\sffamily\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\titleformat{\section}{\Large\sffamily\bfseries\color{navy}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\sffamily\bfseries\color{navy}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{0pt}{12pt}
+\titlespacing*{\subsection}{0pt}{12pt}{5pt}
+\captionsetup{font=small,labelfont=bf,skip=6pt}
+\setlist{nosep,leftmargin=1.5em,topsep=4pt}
+\setlength{\parskip}{6pt}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.18}
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{2}
+\emergencystretch=1.5em
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\source}[1]{{\small\color{muted}Source: #1.\par}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\newsection}[1]{\clearpage\section{#1}}
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{pale},frame=single,
+rulecolor=\color{pale},breaklines=true,columns=fullflexible,keepspaces=true,
+showstringspaces=false,xleftmargin=5pt,xrightmargin=5pt,aboveskip=7pt,belowskip=7pt}
+
+\begin{document}
+\begin{titlepage}
+\thispagestyle{empty}
+{\sffamily\color{muted}SAN FRANCISCO STATE UNIVERSITY\par}
+{\sffamily CSC 671/871 \enspace | \enspace Deep Learning \enspace | \enspace Fall 2026\par}
+\vspace{19mm}
+{\sffamily\bfseries\color{navy}\fontsize{29}{35}\selectfont
+Shortcut Reliability\par and Robustness\par on Fashion-MNIST\par}
+\vspace{6mm}
+{\Large\sffamily A controlled study of class-linked corner markers\par}
+\vspace{12mm}
+{\large\textbf{Amulya Sagi \enspace · \enspace Turchi Jules \enspace · \enspace Vithani Preet}\par}
+{Instructor: Robert Mateescu\par}
+{Project report \enspace | \enspace December 1, 2026\par}
+\vspace{11mm}
+{\large\sffamily\bfseries\color{navy}Abstract\par}
+High classification accuracy can conceal dependence on an artificial cue. We
+study this behavior with a 421,642-parameter convolutional neural network on
+Fashion-MNIST. A $4\times4$ corner square encodes a class through its grayscale
+value while the true clothing label remains unchanged. Four models are compared:
+one trained on clean images and three trained with markers that match the label
+on 100\%, 75\%, or 50\% of training images. Hyperparameters are selected using
+clean validation data and then held fixed. Each model is evaluated on the same
+10,000 test images without markers, with matching markers, with cyclic wrong
+markers, and with randomly selected wrong markers.
+
+The 100\%-matching model reaches 99.88\% accuracy with matching markers but only
+19.31\% without them and 17.18\% with random wrong markers. Lowering training
+reliability to 75\% and 50\% raises unmarked accuracy to 82.14\% and 87.55\%,
+respectively; the clean model remains strongest on unmarked images at 90.06\%.
+The matching-to-unmarked accuracy gap falls from 80.57 to 6.17 percentage points
+between 100\% and 50\% reliability. These results support reduced marker
+dependence under less reliable training cues in this run. The extension is
+exploratory, uses one seed, and does not establish statistical significance
+across retraining. All measured training and evaluation used Apple MPS; no
+CUDA performance comparison was performed.
+\vfill
+{\small\color{muted}Keywords: shortcut learning; convolutional neural networks;
+Fashion-MNIST; robustness; controlled interventions.\par}
+\end{titlepage}
+\setcounter{page}{2}
+
+\tableofcontents
+\vspace{10mm}
+\subsection*{Study at a glance}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+Dataset & 54,000 training, 6,000 validation, and 10,000 official test images.\\
+Models & Clean, 100\%-matching, 75\%-matching, and 50\%-matching training.\\
+Comparison & Four frozen models, each tested under four input conditions.\\
+Budget & Four clean tuning trials and three marked fits; five epochs per fit.\\
+Primary outcome & Accuracy drop from matching markers to no markers.\\
+Scope & One seed, one architecture, one marker design; exploratory extension.\\
+\bottomrule
+\end{tabularx}\par
+\vspace{3mm}
+The original experiment was completed on November 22, 2026; the reliability
+extension was completed on November 30. The extension reuses the original two
+checkpoints and adds two models. It is not an independent replication of the
+baseline results. The code and measured evidence are archived in the project
+repository at revision \code{a46a40b}~\cite{repository}.
+
+\newsection{Introduction and research questions}
+Shortcut learning describes decision rules that work well under familiar
+conditions but fail when those conditions change~\cite{geirhos}. In image
+classification, a model may exploit a feature correlated with the class even
+when that feature is not the intended object information. Accuracy measured
+only under the original input conditions can therefore give an incomplete view
+of robustness.
+
+We construct a small, controlled version of this problem. The task remains
+clothing recognition, but a class-linked grayscale square offers an additional
+signal. Because we control the square, we can change its reliability during
+training and remove or corrupt it during evaluation. A clean-trained model
+provides a comparison for how the same image modifications affect a model that
+was never trained to use the cue.
+
+\subsection{Research questions}
+\begin{enumerate}[label=\textbf{RQ\arabic*.},leftmargin=3.5em,itemsep=5pt]
+\item \textbf{Exploitation:} How does a perfectly matching training marker affect
+accuracy when a matching marker is available at test time?
+\item \textbf{Dependence:} How much accuracy is lost when the marker is removed
+or replaced, relative to the clean control?
+\item \textbf{Reliability:} Do 75\% and 50\% matching training markers reduce the
+accuracy drop under removal and corruption?
+\item \textbf{Intervention choice:} Do cyclic and random wrong-marker rules lead
+to similar conclusions about robustness?
+\end{enumerate}
+
+The extension's hypothesis is that reducing training cue reliability reduces
+the benefit of depending on that cue and therefore reduces sensitivity to its
+removal. This is a testable expectation, not a requirement that the results must
+satisfy. The contribution is a reproducible comparison of these conditions, not
+a new architecture or a claim of state-of-the-art Fashion-MNIST accuracy.
+
+\subsection{Dataset and preprocessing}
+Fashion-MNIST contains 70,000 grayscale $28\times28$ images in ten categories,
+with official training and test splits of 60,000 and 10,000 images~\cite{fashion}.
+The classes are T-shirt/top, trouser, pullover, dress, coat, sandal, shirt,
+sneaker, bag, and ankle boot. Each official test class contains 1,000 images.
+We use a seeded random split of the official training set:
+
+\begin{table}[H]
+\centering
+\caption{Data partitions shared by every model.}
+\begin{tabularx}{\linewidth}{@{}lrY@{}}
+\toprule
+Partition & Images & Purpose\\\midrule
+Training & 54,000 & Gradient updates.\\
+Validation & 6,000 & Clean-data hyperparameter selection and training monitoring.\\
+Official test & 10,000 & Evaluation of frozen models under fixed interventions.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+The split uses seed 42 and is not stratified explicitly by class. Preprocessing
+is \code{ToTensor()} only, which scales pixels to $[0,1]$. No additional
+normalization or conventional augmentation is used. The image's true clothing
+label is retained in every condition.
+
+\newsection{Marker design and training conditions}
+For class $k\in\{0,\ldots,9\}$, the assigned marker shade is
+\begin{equation}
+s_k=0.15+\frac{0.80k}{9}.
+\end{equation}
+The square replaces the top-left $4\times4$ pixels, or 16 of the 784 image
+pixels (about 2.04\%). Each intervention is applied to a copy of the source
+tensor. Pixels outside the square and the target label are preserved.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.84\linewidth]{reports/mac-run1/tuning/marker_examples.png}
+\caption{The same training examples under the original three interventions.
+Rows show no marker, matching marker, and cyclic wrong marker. Examples are
+from training data, not from the test set.}
+\end{figure}
+
+\subsection{Four training conditions}
+\begin{table}[H]
+\centering
+\caption{Exact training-marker counts across the 54,000-image training split.}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Model & Unmarked & Matching & Random wrong\\\midrule
+Clean & 54,000 & 0 & 0\\
+100\% matching & 0 & 54,000 & 0\\
+75\% matching & 0 & 40,500 & 13,500\\
+50\% matching & 0 & 27,000 & 27,000\\
+\bottomrule
+\end{tabular}
+\end{table}
+For partial reliability, a seeded permutation selects exactly the required
+number of matching images. Each remaining marker is sampled uniformly from the
+other nine classes. Assignments stay fixed across epochs. Seeds 1042 and 2042
+control training and validation assignments; the latter split contains 4,500 or
+3,000 matching images at 75\% or 50\% reliability. Counts are exact per split,
+not constrained separately per class.
+
+Using the same assignment seed makes the 50\% matching set a subset of the
+75\% matching set; where both conditions are wrong, the assigned wrong class is
+the same. These choices reduce incidental differences between conditions.
+
+\subsection{Four test interventions}
+\textbf{No marker} restores the original pixels, not a black square.
+\textbf{Matching} uses the true class's shade.
+\textbf{Cyclic wrong} uses $(y+1)\bmod10$.
+\textbf{Random wrong} uniformly samples from the other nine classes using seed
+3042. All four models see the same test images in the same order and the same
+random wrong-marker assignments. A 50\%-matching training cue is still
+informative: an independent uniform ten-class marker would match only about
+10\% of labels. Random wrong markers also retain label dependence because the
+correct class is excluded.
+
+\newsection{Network and experimental protocol}
+\subsection{Shared CNN}
+All models use \code{SmallCNN}, with 421,642 trainable parameters. Padding keeps
+the convolutional spatial sizes unchanged; each pooling layer halves them.
+
+\begin{table}[H]
+\centering
+\caption{Network architecture and trainable parameter counts.}
+\begin{tabularx}{\linewidth}{@{}Ylr@{}}
+\toprule
+Layer & Output shape & Parameters\\\midrule
+Input grayscale image & $1\times28\times28$ & 0\\
+$3\times3$ convolution, 32 channels, padding 1; ReLU & $32\times28\times28$ & 320\\
+$2\times2$ max pooling & $32\times14\times14$ & 0\\
+$3\times3$ convolution, 64 channels, padding 1; ReLU & $64\times14\times14$ & 18,496\\
+$2\times2$ max pooling & $64\times7\times7$ & 0\\
+Flatten; dense 128; ReLU & 128 & 401,536\\
+Dropout, selected $p=0.25$ & 128 & 0\\
+Dense output & 10 logits & 1,290\\\midrule
+Total & & \textbf{421,642}\\\bottomrule
+\end{tabularx}
+\end{table}
+Convolution shares local filters across the image; the dense layers combine
+their outputs into class scores. Cross-entropy receives raw logits, so the model
+does not include a final softmax layer. Adam~\cite{adam} updates the parameters.
+Dropout~\cite{dropout} is active only during training. Validation and testing use
+evaluation mode and disable gradient tracking.
+
+\subsection{Matched comparisons and selection}
+The original workflow performs a small smoke check, four clean-data tuning
+trials, one 100\%-matching training run, and final testing. The highest final
+clean validation accuracy selects the configuration; lower validation loss
+breaks a tie. The winning clean checkpoint is reused. The marked models use its
+settings without separate tuning.
+
+All final models share the seed-42 initialization, training/validation split,
+seeded shuffled batch ordering, architecture, optimizer, batch size 64, and
+five-epoch budget. The last epoch is always retained. A separate loader generator
+keeps batch ordering independent of dropout randomness. Training labels are
+never corrupted. The extension saves its protocol before training and verifies
+checkpoint hashes before evaluation.
+
+\subsection{Evaluation measures}
+For condition $c$, accuracy and mean cross-entropy are
+\[
+A_c=\frac{1}{N}\sum_i\mathbf{1}[\hat y_{i,c}=y_i],\qquad
+L_c=-\frac{1}{N}\sum_i\log p(y_i\mid x_{i,c}).
+\]
+The primary effect is $100(A_{\mathrm{matching}}-A_{\mathrm{none}})$ percentage
+points; the secondary effect replaces ``none'' with ``random wrong.'' Marker
+agreement is $N^{-1}\sum_i\mathbf{1}[\hat y_{i,c}=m_{i,c}]$, where $m$ is the
+marker's class. Per-class recall is the corresponding confusion-matrix diagonal
+divided by the number of test examples in that class. These are descriptive
+measures; no repeated-run significance test is reported.
+
+\newsection{Hyperparameter selection and learning dynamics}
+\begin{table}[H]
+\centering
+\caption{Four clean-data trials; all use seed 42, batch size 64, and five epochs.}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+Learning rate & Dropout & Validation accuracy & Validation loss & Time (s)\\\midrule
+\textbf{0.001} & \textbf{0.25} & \textbf{90.87\%} & \textbf{0.2493} & 27.11\\
+0.001 & 0.50 & 90.62\% & 0.2576 & 24.86\\
+0.0003 & 0.25 & 89.62\% & 0.2897 & 23.57\\
+0.0003 & 0.50 & 88.70\% & 0.3088 & 26.87\\\bottomrule
+\end{tabular}
+\end{table}
+\source{\code{reports/mac-run1/tuning/validation_comparison.csv}}
+Learning rate 0.001 with dropout 0.25 wins under the declared rule. The higher
+learning rate performs better at both dropout values in this five-epoch budget.
+This does not establish a globally optimal configuration or prove that the
+lower-rate models have converged. The 0.25-point difference between the two best
+trials is not supported by a repeated-seed significance analysis.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.73\linewidth]{report/figures/learning_dynamics.pdf}
+\caption{Training and validation accuracy over five epochs. Validation follows
+each model's own training-marker condition, so the panels do not compare
+unmarked clothing recognition. Axes are shared.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Final-epoch outcomes of the four selected models.}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Training condition & Train acc. & Val. acc. & Train loss & Val. loss\\\midrule
+Clean & 91.13\% & 90.87\% & 0.2396 & 0.2493\\
+100\% matching & 99.53\% & 99.82\% & 0.0149 & 0.0081\\
+75\% matching & 94.58\% & 94.17\% & 0.1581 & 0.1628\\
+50\% matching & 92.09\% & 91.83\% & 0.2179 & 0.2237\\\bottomrule
+\end{tabular}
+\end{table}
+\source{each model's \code{history.csv} in \code{reports/reliability-run1/}}
+The 100\%-matching model reaches 99.20\% validation accuracy after one epoch.
+Both partial models peak in validation accuracy at epoch four; the fixed rule
+nevertheless retains epoch five.
+
+\newsection{Test accuracy across all conditions}
+\begin{table}[H]
+\centering
+\caption{Accuracy on the same 10,000 official test images. All values are percentages.}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Training condition & No marker & Matching & Cyclic wrong & Random wrong\\\midrule
+Clean & \textbf{90.06} & 90.74 & 91.05 & \textbf{89.93}\\
+100\% matching & 19.31 & \textbf{99.88} & 72.24 & 17.18\\
+75\% matching & 82.14 & 97.50 & \textbf{94.45} & 84.75\\
+50\% matching & 87.55 & 93.72 & 93.16 & 88.84\\\bottomrule
+\end{tabular}
+\end{table}
+\source{\code{reports/reliability-run1/test_results.csv}; bold denotes the highest value per column}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{report/figures/accuracy_comparison.pdf}
+\caption{Training-marker reliability changes the response to test interventions.
+No error bars are shown because each training condition uses one initialization
+seed and one marker assignment.}
+\end{figure}
+
+\subsection{Matching accuracy and robustness answer different questions}
+The 100\%-matching model exceeds the clean model by 9.14 percentage points when
+both receive matching markers (99.88\% vs.\ 90.74\%). This confirms that the
+artificial cue can support very high accuracy. Because it directly encodes the
+target, this score is not evidence of superior clothing recognition.
+
+Without markers, the ordering reverses: the clean model reaches 90.06\%, whereas
+the 100\%-matching model reaches 19.31\%. The 75\% and 50\% models recover to
+82.14\% and 87.55\%. With random wrong markers, the same ordering is observed:
+89.93\%, 17.18\%, 84.75\%, and 88.84\% for clean, 100\%, 75\%, and 50\%
+training, respectively. The partial-marker models gain robustness at the cost
+of some matching-marker accuracy.
+
+The 50\% model remains 2.51 points below the clean model without markers and
+1.09 points below it with random wrong markers. Lower reliance is therefore
+not equivalent to eliminating the shortcut or outperforming clean training.
+The original six baseline accuracies and losses were reproduced when those
+checkpoints were reevaluated in the extension.
+
+\newsection{Loss, marker agreement, and intervention effects}
+\begin{table}[H]
+\centering
+\caption{Mean test cross-entropy. Lower values indicate more probability assigned
+to the true class; values are rounded to four decimals.}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Training condition & No marker & Matching & Cyclic wrong & Random wrong\\\midrule
+Clean & 0.2683 & 0.2490 & 0.2431 & 0.2701\\
+100\% matching & 61.1402 & 0.0059 & 13.7068 & 47.1144\\
+75\% matching & 0.5859 & 0.0794 & 0.1586 & 0.4349\\
+50\% matching & 0.3721 & 0.1778 & 0.1948 & 0.3085\\\bottomrule
+\end{tabular}
+\end{table}
+\source{\code{reports/reliability-run1/test_results.csv}}
+The large losses of the 100\%-matching model under removal and random corruption
+are consistent with confident incorrect predictions. Lower training reliability
+substantially reduces these losses. This is not a calibration study: no
+reliability diagrams or calibration-error measurements were computed.
+
+\begin{table}[H]
+\centering
+\caption{Accuracy drops and following of random wrong markers. Drops are
+matching-marker accuracy minus intervention accuracy, in percentage points.}
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}
+\toprule
+Training condition & Removal drop & Random-wrong drop & Marker agreement\\\midrule
+Clean & 0.68 & 0.81 & 1.29\%\\
+100\% matching & 80.57 & 82.70 & 43.74\%\\
+75\% matching & 15.36 & 12.75 & 4.80\%\\
+50\% matching & 6.17 & 4.88 & 1.96\%\\\bottomrule
+\end{tabularx}
+\end{table}
+\source{\code{marker_effects.csv} and \code{test_results.csv} in \code{reports/reliability-run1/}}
+The primary removal gap decreases monotonically across the three tested marked
+training conditions. Marker agreement provides a complementary observation:
+the fully reliable-marker model predicts the random wrong marker's class on
+43.74\% of images, compared with 4.80\% and 1.96\% for the partial models.
+Because these markers are always wrong, every agreement is an incorrect
+clothing prediction. However, disagreement does not necessarily imply a correct
+prediction or exclusive use of clothing features.
+
+\subsection{Why the wrong-marker rule matters}
+The 100\%-matching model scores 72.24\% under cyclic wrong markers but 17.18\%
+under random wrong markers, a difference of 55.06 points. Treating either result
+as a universal response to ``wrong markers'' would hide this sensitivity.
+For classes 0--8, the cyclic rule moves to the adjacent shade, whereas class 9
+wraps from the lightest to the darkest. Random wrong markers explore a wider
+range of shade changes. Shade distance is a plausible explanation for part of
+the difference, but it was not independently manipulated and remains a
+hypothesis.
+
+The clean model varies from 89.93\% to 91.05\% across the four test conditions.
+This provides a useful control for the small patch modification. It does not
+prove that occlusion is irrelevant to differently trained models, nor does it
+establish that small clean-model changes are statistically meaningful.
+
+\newsection{Class-level error analysis}
+Aggregate accuracy can conceal unequal effects across clothing categories.
+Figure~\ref{fig:recall} derives class recall from the saved unmarked-test
+confusion matrices. This is a descriptive, post hoc analysis of the same test
+results, not an additional model-selection step.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{report/figures/unmarked_class_recall.pdf}
+\caption{Per-class recall without markers, in percent. Each class has 1,000 test
+images. A common 0--100\% scale permits comparison across all four models.}
+\label{fig:recall}
+\end{figure}
+
+\subsection{The fully reliable-marker model collapses unevenly}
+Without markers, the 100\%-matching model predicts T-shirt/top on 9,045 of
+10,000 images. Its T-shirt/top recall is 100\% and trouser recall is 93.1\%;
+recall is zero for the other eight classes. Its 1,931 correct predictions are
+therefore entirely accounted for by those two classes. A high recall for one
+class in this pattern does not establish good overall recognition: widespread
+prediction of that class also creates many false positives.
+
+One possible explanation is that a dark unmarked corner interacts with the
+lowest trained marker shade, which belongs to T-shirt/top. The predictions
+alone do not prove this mechanism. Pixel-level counterfactuals that vary shade
+independently of class, or a separate representation analysis, would be needed
+to investigate it.
+
+\subsection{Partial reliability improves many classes but leaves weaknesses}
+The 50\%-matching model has nonzero unmarked recall in every class. It reaches
+98.9\% on trousers, 98.6\% on ankle boots, and 97.7\% on sandals and bags.
+However, shirt recall remains only 41.3\%, compared with 63.3\% for the clean
+model and 26.7\% for the 75\% model. Thus, recovery in average accuracy does not
+mean recovery is uniform across categories.
+
+\source{saved \code{confusion_*_none.csv} matrices in \code{reports/reliability-run1/}}
+These observations support examining per-class effects alongside overall
+accuracy. They do not identify which internal features each model uses, and
+they do not justify describing the errors as human-like or assigning a unique
+causal explanation to each confusion.
+
+\newsection{Experimental environment and computational cost}
+The measured experiments ran locally on a Mac using PyTorch's \code{mps}
+device, which executes supported operations through Apple's Metal GPU
+backend~\cite{mps}. Training and evaluation records report Python 3.14.2,
+PyTorch 2.11.0, torchvision 0.26.0, NumPy 2.4.2, and Matplotlib 3.11.1. The Mac
+chip model was not recorded. CUDA is supported by the experiment code, but
+no NVIDIA/CUDA experiment or speed comparison was measured.
+
+\begin{table}[H]
+\centering
+\caption{Recorded time for five training and validation epochs per fit.}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}
+\toprule
+Fit & Date (2026) & Loop time (s)\\\midrule
+Clean: learning rate 0.001, dropout 0.25 & Nov.\ 22 & 27.11\\
+Clean: learning rate 0.001, dropout 0.50 & Nov.\ 22 & 24.86\\
+Clean: learning rate 0.0003, dropout 0.25 & Nov.\ 22 & 23.57\\
+Clean: learning rate 0.0003, dropout 0.50 & Nov.\ 22 & 26.87\\
+100\% matching & Nov.\ 22 & 24.74\\
+75\% matching & Nov.\ 30 & 48.96\\
+50\% matching & Nov.\ 30 & 48.45\\\midrule
+Original campaign: four tuning fits plus marked fit & & 127.15\\
+Extension: two additional fits & & 97.41\\
+All seven distinct full-data fits & & \textbf{224.56}\\\bottomrule
+\end{tabularx}
+\end{table}
+\source{original tuning CSV and model \code{record.json} files; totals use unrounded times}
+Timing uses \code{time.perf_counter()} around the five train/validation loops.
+It includes batch loading, epoch-history writes, and logging. It excludes
+initial setup, model/checkpoint saving, plotting, and test evaluation. The
+224.56-second sum (about 3 minutes 45 seconds) is therefore not the total project
+runtime. The selected clean model is reused and is counted once.
+
+The partial-marker fits have a different input-wrapping path and occurred in a
+separate session. Their longer times do not isolate an effect of marker
+reliability or support a hardware comparison. Dedicated repeated benchmarks
+would be needed to explain the difference.
+
+\begin{table}[H]
+\centering
+\caption{Memory quantities; MiB denotes $2^{20}$ bytes.}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}
+\toprule
+Quantity & 75\% model & 50\% model\\\midrule
+Parameter tensors, float32 (calculated) & 1.61 MiB & 1.61 MiB\\
+Parameters, gradients, two Adam buffers (estimated) & 6.43 MiB & 6.43 MiB\\
+Process resident memory after training (measured) & 218.92 MiB & 223.52 MiB\\
+Peak GPU memory on MPS & Not measured & Not measured\\\bottomrule
+\end{tabularx}
+\end{table}
+The training-state estimate is $4\times421{,}642\times4/2^{20}$ MiB. It excludes
+activations, temporary buffers, allocator overhead, and other process state.
+Resident memory is a single post-training snapshot, not peak RAM or isolated
+GPU usage. The original run predates memory instrumentation; missing memory
+measurements are not reconstructed retrospectively.
+
+\newsection{Limitations, future work, and conclusion}
+\subsection{Limits of the evidence}
+\textbf{One training seed and limited search.} Each final condition uses one
+initialization seed, split, architecture, and five-epoch budget. Seven distinct
+fits include hyperparameter trials; they are not seven independent repetitions.
+There are no repeated-run confidence intervals or significance tests. More
+epochs or other models could change the results.
+
+\textbf{Exploratory test exposure.} The reference notebook had already reported
+90.48\% official-test accuracy. Our clean result of 90.06\% is a separate
+measurement, not a second seed of a matched replication. Hyperparameter
+selection used validation only, but the reliability extension was designed
+after observing the original test results. Its protocol was frozen before its
+new training; it is still exploratory rather than a fresh confirmatory test.
+
+\textbf{Coupled interventions.} Removing the square restores original pixels
+and changes the distribution of an image region. Wrong markers also replace
+pixels. The clean control helps interpret these changes but does not isolate
+occlusion from learned marker reliance for every model. The partial-marker
+conditions retain label information, and random wrong markers explicitly
+exclude the true class.
+
+\textbf{Mechanistic and external scope.} We measure behavior under interventions,
+not attention or causal feature attribution inside the network. The study uses
+a synthetic, fixed-location cue and does not establish deployment robustness
+on natural photographs or other tasks. Neither model calibration nor
+Mac-versus-CUDA performance was evaluated.
+
+\subsection{Priorities for future work}
+The next experiment should repeat a fixed protocol across several training and
+marker-assignment seeds and report mean performance and variability. An
+independent uniformly sampled marker control would separate partial reliability
+from complete absence of label information. Further useful controls include a
+constant square, randomized marker location, and shade changes matched for
+distance. These could test the proposed shade-distance explanation without
+conflating it with class identity. A new held-out evaluation set or a fixed
+confirmatory protocol would reduce the influence of prior test inspection.
+
+\subsection{Conclusion}
+A perfectly class-linked marker permits near-perfect matching-condition
+accuracy while producing severe sensitivity to marker removal and random
+corruption. Lowering its training reliability to 75\% and 50\% reduces that
+sensitivity in this controlled run: unmarked accuracy rises from 19.31\% to
+82.14\% and 87.55\%, and the matching-to-unmarked gap contracts from 80.57 to
+15.36 and 6.17 points. The clean model remains strongest without markers at
+90.06\%.
+
+The results answer the research questions with a qualified conclusion: less
+reliable training cues can reduce shortcut dependence, but do not eliminate it,
+and robustness depends materially on the test intervention. Evaluating several
+conditions, a clean control, and class-level errors reveals behavior hidden by
+matching-marker accuracy alone.
+
+\newsection{Reproducibility and evidence}
+\subsection{Code and artifacts}
+The evidence basis is repository revision \code{a46a40b}~\cite{repository}.
+\code{data.py} implements splits and original marker conditions;
+\code{model.py} defines the CNN; \code{experiment.py} handles tuning, training,
+and evaluation; \code{reliability_experiment.py} implements the partial-marker
+extension. \code{requirements.txt} records direct dependency versions.
+
+\begin{table}[H]
+\centering
+\caption{Where to inspect the measured evidence. Paths are relative to the repository.}
+\begin{tabularx}{\linewidth}{@{}p{.48\linewidth}Y@{}}
+\toprule
+Location & Contents\\\midrule
+\code{reports/mac-run1/} & Original selection, histories, predictions, plots, and records.\\
+\code{reports/reliability-run1/} & Sixteen test results, marker effects, confusion matrices, predictions, and protocols.\\
+\code{results/mac-run1-weights/final/} & Packaged clean and 100\%-matching weights with loading metadata.\\
+\code{results/reliability-run1/training/} & Local, Git-ignored partial-model checkpoints and pre-training protocol.\\
+\code{report/} & This report, editable LaTeX, and figure-generation script.\\\bottomrule
+\end{tabularx}
+\end{table}
+Saved predictions independently reproduce all sixteen accuracies and twelve
+marker-agreement values. Every confusion matrix totals 10,000 observations,
+and test indices, labels, and random wrong-marker assignments align across
+models. Seven automated tests cover the workflow, exact/reproducible marker
+assignments, label/source-image preservation, and checkpoint protection. The
+documented test run passed all seven; these checks validate mechanics, not
+statistical generalization.
+
+\subsection{Repeat in new folders}
+From the repository root, install \code{requirements.txt} into a virtual
+environment and run \code{python -m unittest discover -s tests -v}.
+To repeat the baseline on the same Mac environment:
+\begin{lstlisting}
+python experiment.py --stage smoke --device mps --output results/mac-run2
+python experiment.py --stage tune --device mps --output results/mac-run2
+python experiment.py --stage train --device mps --output results/mac-run2
+python experiment.py --stage evaluate --device mps --output results/mac-run2
+\end{lstlisting}
+To repeat the extension using the packaged original baselines:
+\begin{lstlisting}
+python reliability_experiment.py --stage train --device mps \
+  --output results/reliability-run2
+python reliability_experiment.py --stage evaluate --device mps \
+  --output results/reliability-run2 --report reports/reliability-run2
+\end{lstlisting}
+Run each command after the previous one finishes. Use unused output folders.
+Extension training verifies the recorded baseline environment; when using new
+baseline runs, add \code{--source results/mac-run2} to its train command. Matching
+versions and seeds improve traceability but do not guarantee identical results
+across hardware. The report figures can be regenerated from saved CSVs without
+training by running \code{.venv/bin/python report/build_figures.py}.
+
+\clearpage
+\addcontentsline{toc}{section}{References}
+\begin{thebibliography}{9}
+\bibitem{geirhos}
+R. Geirhos, J.-H. Jacobsen, C. Michaelis, R. Zemel, W. Brendel, M. Bethge,
+and F. A. Wichmann. ``Shortcut Learning in Deep Neural Networks.''
+\textit{Nature Machine Intelligence}, 2020.
+\url{https://arxiv.org/abs/2004.07780}.
+
+\bibitem{fashion}
+H. Xiao, K. Rasul, and R. Vollgraf. ``Fashion-MNIST: a Novel Image Dataset
+for Benchmarking Machine Learning Algorithms.'' 2017.
+\url{https://arxiv.org/abs/1708.07747}.
+
+\bibitem{adam}
+D. P. Kingma and J. Ba. ``Adam: A Method for Stochastic Optimization.''
+\textit{International Conference on Learning Representations}, 2015.
+\url{https://arxiv.org/abs/1412.6980}.
+
+\bibitem{dropout}
+N. Srivastava, G. Hinton, A. Krizhevsky, I. Sutskever, and R. Salakhutdinov.
+``Dropout: A Simple Way to Prevent Neural Networks from Overfitting.''
+\textit{Journal of Machine Learning Research}, 15(56):1929--1958, 2014.
+\url{https://jmlr.org/papers/v15/srivastava14a.html}.
+
+\bibitem{mps}
+PyTorch Contributors. ``MPS backend.'' \textit{PyTorch 2.11 documentation}.
+Accessed December 1, 2026.
+\url{https://docs.pytorch.org/docs/2.11/notes/mps.html}.
+
+\bibitem{repository}
+Amulya Sagi, Turchi Jules, and Vithani Preet. \textit{Fashion-MNIST marker experiment:
+code and measured evidence}. DeepLearning project repository, revision
+\code{a46a40b}, November 30, 2026.
+\url{https://github.com/amulyasagi26/DeepLearning/tree/a46a40b}.
+The original and extension CSV/JSON artifacts are the primary sources for
+all empirical tables and figures in this report.
+
+\bibitem{reference}
+\textit{Clothes or a clue in the corner? Measuring Shortcut Learning by a
+Convolutional Neural Network on Fashion-MNIST}. Team-supplied reference
+report, November 2026, 14 pages. Local file:
+\code{rapport_projet_fashion_mnist.pdf}.
+\end{thebibliography}
+\vspace{6mm}
+\subsection*{Report provenance}
+The supplied reference report~\cite{reference} informed the academic structure.
+This report presents a fresh account of both completed experiments and uses
+the saved measurements as its empirical source. Original figures are reused
+where identified; comparison and class-recall figures are regenerated from the
+archived CSV files. No new training or test-set inference was performed to
+prepare the report. Explanations of internal model behavior are identified as
+hypotheses where they have not been isolated experimentally.
+
+\vspace{6mm}
+\section*{Acknowledgments and use of generative AI}
+\addcontentsline{toc}{section}{Acknowledgments and use of generative AI}
+We acknowledge the use of generative AI tools as supporting resources during
+this project. ChatGPT assisted with brainstorming project ideas and checking
+the interpretation of results. Codex assisted with coding, code review,
+test-case development, and preparation of report materials. Google's large
+language model tools assisted with slide preparation and presentation materials.
+All AI-assisted work was reviewed and verified by the team---Amulya Sagi,
+Turchi Jules, and Vithani Preet. The authors retain responsibility for the
+final code, experimental results, analysis, and submitted materials.
+
+\end{document}

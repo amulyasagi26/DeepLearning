@@ -8,6 +8,14 @@ models on the same images with no marker, a matching marker, and a wrong marker.
 See [RESULTS.md](RESULTS.md) for the completed local experiment, validation
 comparison, measured test results, plots, and limitations.
 
+The full [project report (PDF)](report/fashion_mnist_project_report.pdf), dated
+December 1, 2026, covers both experiments and lists Amulya Sagi, Turchi Jules,
+and Vithani Preet as the team. Its [editable LaTeX source](report/fashion_mnist_project_report.tex)
+and [figure-generation script](report/build_figures.py) are in `report/`.
+To rebuild from the repository root, run `.venv/bin/python report/build_figures.py`,
+then run `xelatex -no-shell-escape -interaction=nonstopmode -halt-on-error -output-directory=report report/fashion_mnist_project_report.tex`
+twice. Rebuilding the report uses saved measurements and does not retrain models.
+
 The project also includes an exploratory **marker-reliability experiment** in
 `reliability_experiment.py`: two additional models trained with 75% and 50%
 matching markers, compared with the original clean and 100%-matching models.
